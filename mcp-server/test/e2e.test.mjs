@@ -172,7 +172,7 @@ function createMockExtensionRuntime(initialStorage = {}) {
     const chrome = {
         runtime: {
             lastError: null,
-            getManifest: () => ({ version: '1.0.3' }),
+            getManifest: () => ({ version: '1.0.4' }),
             getURL: (p) => `chrome-extension://test/${p}`,
             onInstalled: { addListener: () => {} },
             onStartup: { addListener: () => {} },

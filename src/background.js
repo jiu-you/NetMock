@@ -399,7 +399,7 @@ function connectRemoteMcp() {
             token: remoteMcpConfig.token,
             clientId: remoteMcpConfig.clientId,
             clientName: remoteMcpConfig.clientName || remoteMcpConfig.clientId,
-            version: manifest.version || '1.0.3',
+            version: manifest.version || '1.0.4',
             ruleCount: responseOverrideRules.length,
             debugMode
         });
@@ -702,7 +702,7 @@ async function executeRpcMethod(method, params) {
         case 'status.get': {
             const manifest = chrome.runtime.getManifest ? chrome.runtime.getManifest() : {};
             return {
-                version: manifest.version || '1.0.3',
+                version: manifest.version || '1.0.4',
                 clientId: remoteMcpConfig.clientId,
                 clientName: remoteMcpConfig.clientName || remoteMcpConfig.clientId,
                 ruleCount: responseOverrideRules.length,

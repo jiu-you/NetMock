@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NetMock",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "NetMock - Professional API Mocking Tool. Intercept and rewrite network requests with ease.",
   "permissions": [
     "storage",
