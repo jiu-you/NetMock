@@ -22,6 +22,28 @@
         </div>
       </div>
 
+      <div class="panel mcp-panel">
+        <div class="panel-title">
+          <span>{{ t('mcp.title') }}</span>
+          <div class="log-controls">
+            <el-switch v-model="remoteMcpConfig.enabled" size="small" @change="handleQuickMcpToggle" />
+            <el-button link size="small" class="mcp-config-btn" @click="openMcpDialog">{{ t('mcp.btn_config') }}</el-button>
+          </div>
+        </div>
+        <div class="mcp-status-card" @click="openMcpDialog">
+          <div class="mcp-status-line">
+            <span class="mcp-dot" :class="mcpStatusClass"></span>
+            <span class="mcp-state-text">{{ mcpStatusLabel }}</span>
+          </div>
+          <div v-if="remoteMcpConfig.clientId" class="mcp-meta-line" :title="remoteMcpConfig.clientId">
+            ID: {{ remoteMcpConfig.clientId }}
+          </div>
+          <div v-if="mcpStatus.lastError && remoteMcpConfig.enabled" class="mcp-error-line" :title="mcpStatus.lastError">
+            {{ mcpStatus.lastError }}
+          </div>
+        </div>
+      </div>
+
       <div class="panel debug-panel">
         <div class="panel-title">
             <span>{{ t('sidebar.logs') }}</span>
@@ -311,6 +333,81 @@
         </template>
     </el-dialog>
 
+    <!-- Remote MCP Settings Dialog -->
+    <el-dialog
+        v-model="mcpDialogVisible"
+        :title="t('mcp.dialog_title')"
+        width="560px"
+        :close-on-click-modal="false"
+        class="custom-dialog"
+    >
+        <el-form :model="mcpForm" label-width="130px" class="mcp-form">
+            <el-form-item :label="t('mcp.label_enable')">
+                <el-switch v-model="mcpForm.enabled" />
+                <div class="form-help">{{ t('mcp.help_enable') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('mcp.label_server_url')">
+                <el-input v-model="mcpForm.serverUrl" placeholder="ws://127.0.0.1:3847/ws" clearable>
+                    <template #append>
+                        <el-button @click="mcpForm.serverUrl = 'ws://127.0.0.1:3847/ws'">{{ t('mcp.btn_use_local') }}</el-button>
+                    </template>
+                </el-input>
+                <div class="form-help">{{ t('mcp.help_server_url') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('mcp.label_token')">
+                <el-input v-model="mcpForm.token" type="password" show-password :placeholder="t('mcp.placeholder_token')" />
+                <div class="form-help">{{ t('mcp.help_token') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('mcp.label_client_id')">
+                <el-input v-model="mcpForm.clientId" placeholder="chrome-xxxx" />
+                <div class="form-help">{{ t('mcp.help_client_id') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('mcp.label_client_name')">
+                <el-input v-model="mcpForm.clientName" :placeholder="t('mcp.placeholder_client_name')" />
+            </el-form-item>
+            <el-form-item :label="t('mcp.label_status')">
+                <div class="mcp-dialog-status">
+                    <div class="mcp-dialog-status-row">
+                        <span class="mcp-dot" :class="mcpStatusClass"></span>
+                        <span class="mcp-dialog-state-text">{{ mcpStatusLabel }}</span>
+                        <el-button v-if="remoteMcpConfig.enabled" size="small" text type="primary" @click="reconnectMcp">
+                            {{ t('mcp.btn_reconnect') }}
+                        </el-button>
+                    </div>
+                    <div v-if="mcpStatus.lastError" class="mcp-dialog-error">{{ mcpStatus.lastError }}</div>
+                    <div v-if="mcpStatus.lastAction" class="form-help">
+                        {{ t('mcp.last_action') }}: {{ mcpStatus.lastAction.method }} ({{ formatTime(mcpStatus.lastAction.ts) }})
+                    </div>
+                </div>
+            </el-form-item>
+        </el-form>
+
+        <div class="mcp-snippet-box">
+            <div class="mcp-snippet-header">
+                <span class="mcp-snippet-title">{{ t('mcp.snippet_title') }}</span>
+                <div class="mcp-snippet-actions">
+                    <el-radio-group v-model="mcpSnippetMode" size="small">
+                        <el-radio-button label="npx">{{ t('mcp.mode_npx') }}</el-radio-button>
+                        <el-radio-button label="http">HTTP</el-radio-button>
+                        <el-radio-button label="sse">SSE</el-radio-button>
+                    </el-radio-group>
+                    <el-button type="primary" size="small" plain @click="copyMcpConfig">
+                        {{ t('mcp.btn_copy_config') }}
+                    </el-button>
+                </div>
+            </div>
+            <pre class="mcp-snippet-code"><code>{{ mcpClientConfigJson }}</code></pre>
+            <div class="form-help">{{ t('mcp.snippet_help') }}</div>
+        </div>
+
+        <template #footer>
+            <span class="dialog-footer">
+                <el-button @click="mcpDialogVisible = false">{{ t('editor.btn_cancel') }}</el-button>
+                <el-button type="primary" @click="saveMcpConfig">{{ t('mcp.btn_save') }}</el-button>
+            </span>
+        </template>
+    </el-dialog>
+
   </el-container>
 </template>
 
@@ -406,6 +503,42 @@ const messages = {
         biz_error: 'Business Error',
         forbidden: 'Forbidden (403)',
         server_error: 'Server Error (500)'
+    },
+    mcp: {
+        title: 'MCP BRIDGE',
+        btn_config: 'Config',
+        btn_use_local: 'Local',
+        dialog_title: 'MCP Bridge Settings',
+        label_enable: 'Enable MCP',
+        help_enable: 'Allow your local or remote AI (via MCP Server) to read and update NetMock rules over WebSocket.',
+        label_server_url: 'WebSocket URL',
+        help_server_url: 'Local default: ws://127.0.0.1:3847/ws (or wss://your-server.com/ws for remote server)',
+        label_token: 'Auth Token',
+        placeholder_token: 'Optional in --local mode; required on remote servers',
+        help_token: 'Leave empty if using local mode (npm run mcp) without NETMOCK_TOKEN.',
+        label_client_id: 'Client ID',
+        help_client_id: 'Unique ID for this browser when multiple browsers connect to the same server.',
+        label_client_name: 'Client Name',
+        placeholder_client_name: 'Optional label, e.g. Work PC',
+        label_status: 'Connection',
+        btn_reconnect: 'Reconnect',
+        btn_save: 'Save & Apply',
+        last_action: 'Last AI Action',
+        state_disabled: 'Disabled',
+        state_connecting: 'Connecting...',
+        state_connected: 'Connected',
+        state_disconnected: 'Disconnected',
+        state_error: 'Error',
+        error_url_req: 'WebSocket URL is required when Remote MCP is enabled',
+        error_url_invalid: 'Server URL must start with wss:// or ws://',
+        success_saved: 'Remote MCP settings saved',
+        info_reconnecting: 'Reconnecting to MCP server...',
+        snippet_title: 'AI Client MCP Config',
+        mode_npx: 'npx (Stdio)',
+        btn_copy_config: 'Copy JSON',
+        snippet_help: 'Paste into Cursor, Claude Desktop, Claude Code, Windsurf, or Antigravity MCP config.',
+        success_copied: 'MCP config copied to clipboard',
+        error_copy: 'Failed to copy config'
     }
   },
   zh: {
@@ -494,6 +627,42 @@ const messages = {
         biz_error: '业务错误 (400)',
         forbidden: '无权限 (403)',
         server_error: '服务异常 (500)'
+    },
+    mcp: {
+        title: 'MCP 桥接',
+        btn_config: '配置',
+        btn_use_local: '本机默认',
+        dialog_title: 'MCP 桥接配置',
+        label_enable: '启用 MCP',
+        help_enable: '开启后，插件将通过 WebSocket 连接本机或远程 MCP Server，允许 AI 读写 Mock 规则。',
+        label_server_url: 'WebSocket 地址',
+        help_server_url: '本机默认 ws://127.0.0.1:3847/ws（远程服务器请用 wss://你的域名/ws）',
+        label_token: '鉴权 Token',
+        placeholder_token: '本机 --local 模式可留空；远程部署需填 NETMOCK_TOKEN',
+        help_token: '本机运行 npm run mcp 且未设置 NETMOCK_TOKEN 时可留空。',
+        label_client_id: '设备 ID',
+        help_client_id: '多台浏览器连接同一服务端时，用于区分当前 Chrome 实例。',
+        label_client_name: '设备备注',
+        placeholder_client_name: '可选，例如：办公电脑 Chrome',
+        label_status: '连接状态',
+        btn_reconnect: '重新连接',
+        btn_save: '保存并生效',
+        last_action: '最近 AI 操作',
+        state_disabled: '未启用',
+        state_connecting: '连接中...',
+        state_connected: '已连接',
+        state_disconnected: '已断开',
+        state_error: '连接异常',
+        error_url_req: '启用远程 MCP 时必须填写 WebSocket 地址',
+        error_url_invalid: '服务端地址必须以 wss:// 或 ws:// 开头',
+        success_saved: '远程 MCP 配置已保存',
+        info_reconnecting: '正在重新连接 MCP 服务器...',
+        snippet_title: '一键接入 AI 客户端配置',
+        mode_npx: 'npx (推荐)',
+        btn_copy_config: '复制配置',
+        snippet_help: '粘贴到 Cursor / Claude Desktop / Claude Code / Windsurf 等本地 AI 的 MCP 配置中即可。',
+        success_copied: 'MCP 配置已复制到剪贴板',
+        error_copy: '复制失败，请手动复制'
     }
   }
 };
@@ -554,6 +723,34 @@ const fileInput = ref(null);
 const selectedTemplate = ref('');
 const groupByOrigin = ref(true);
 const collapsedGroups = reactive(new Set());
+
+// Remote MCP State
+const MCP_NPM_PACKAGE = 'netmock-mcp';
+const mcpDialogVisible = ref(false);
+const mcpSnippetMode = ref('npx');
+const remoteMcpConfig = reactive({
+    enabled: false,
+    serverUrl: '',
+    token: '',
+    clientId: '',
+    clientName: ''
+});
+const mcpForm = reactive({
+    enabled: false,
+    serverUrl: '',
+    token: '',
+    clientId: '',
+    clientName: ''
+});
+const mcpStatus = reactive({
+    state: 'disabled',
+    clientId: '',
+    serverUrl: '',
+    connectedAt: null,
+    lastHeartbeatAt: null,
+    lastError: null,
+    lastAction: null
+});
 
 // Filters & Sort
 const filters = reactive({
@@ -649,6 +846,81 @@ const filteredLogs = computed(() => {
     });
 });
 
+const mcpStatusClass = computed(() => {
+    switch (mcpStatus.state) {
+        case 'connected': return 'is-connected';
+        case 'connecting': return 'is-connecting';
+        case 'error':
+        case 'disconnected': return 'is-error';
+        default: return 'is-disabled';
+    }
+});
+
+const mcpStatusLabel = computed(() => {
+    const map = {
+        disabled: t('mcp.state_disabled'),
+        connecting: t('mcp.state_connecting'),
+        connected: t('mcp.state_connected'),
+        disconnected: t('mcp.state_disconnected'),
+        error: t('mcp.state_error')
+    };
+    return map[mcpStatus.state] || t('mcp.state_disabled');
+});
+
+const mcpClientConfigJson = computed(() => {
+    const rawUrl = (mcpForm.serverUrl || 'ws://127.0.0.1:3847/ws').trim();
+    const token = (mcpForm.token || '').trim();
+
+    let parsed = null;
+    try {
+        parsed = new URL(rawUrl);
+    } catch {
+        parsed = new URL('ws://127.0.0.1:3847/ws');
+    }
+
+    const isLocalHost = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost' || parsed.hostname === '::1';
+    const httpProtocol = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+    const portNum = parsed.port ? Number(parsed.port) : (parsed.protocol === 'wss:' ? 443 : 80);
+    const httpOrigin = `${httpProtocol}//${parsed.host}`;
+
+    if (mcpSnippetMode.value === 'npx') {
+        const args = ['-y', MCP_NPM_PACKAGE];
+        const env = {};
+
+        if (isLocalHost) {
+            if (portNum && portNum !== 3847) {
+                args.push('--port', String(portNum));
+            }
+        } else {
+            env.NETMOCK_MCP_URL = `${httpOrigin}/mcp`;
+        }
+
+        if (token) {
+            env.NETMOCK_TOKEN = token;
+        }
+
+        const entry = {
+            command: 'npx',
+            args
+        };
+        if (Object.keys(env).length > 0) {
+            entry.env = env;
+        }
+        return JSON.stringify({ mcpServers: { netmock: entry } }, null, 2);
+    }
+
+    const endpointPath = mcpSnippetMode.value === 'sse' ? '/sse' : '/mcp';
+    const entry = {
+        url: `${httpOrigin}${endpointPath}`
+    };
+    if (token) {
+        entry.headers = {
+            Authorization: `Bearer ${token}`
+        };
+    }
+    return JSON.stringify({ mcpServers: { netmock: entry } }, null, 2);
+});
+
 // --- Lifecycle ---
 onMounted(async () => {
     await loadSettings();
@@ -664,6 +936,9 @@ onMounted(async () => {
             if (changes.debugMode) {
                 debugMode.value = !!changes.debugMode.newValue;
             }
+            if (changes.remoteMcpConfig && changes.remoteMcpConfig.newValue) {
+                Object.assign(remoteMcpConfig, changes.remoteMcpConfig.newValue);
+            }
         });
     }
     
@@ -671,10 +946,13 @@ onMounted(async () => {
         chrome.runtime.onMessage.addListener((message) => {
             if (message.type === 'LOGS_UPDATED') {
                 logs.value = message.logs || [];
+            } else if (message.type === 'MCP_STATUS_UPDATED' && message.status) {
+                Object.assign(mcpStatus, message.status);
             }
         });
-        // Initial Fetch Logs
+        // Initial Fetch Logs & MCP Status
         refreshLogs();
+        refreshMcpStatus();
     }
 });
 
@@ -718,11 +996,14 @@ const getMethodsLabel = (rule) => {
 // Initialization
 const loadSettings = async () => {
     if (!chrome || !chrome.storage) return;
-    const result = await chrome.storage.local.get(['debugMode', 'importStrategy', 'groupByOrigin']);
+    const result = await chrome.storage.local.get(['debugMode', 'importStrategy', 'groupByOrigin', 'remoteMcpConfig']);
     debugMode.value = !!result.debugMode;
     importStrategy.value = result.importStrategy || 'append';
     // Default groupByOrigin to true if undefined
     groupByOrigin.value = result.groupByOrigin !== false;
+    if (result.remoteMcpConfig) {
+        Object.assign(remoteMcpConfig, result.remoteMcpConfig);
+    }
 };
 
 const loadRules = async () => {
@@ -790,6 +1071,110 @@ const clearLogs = () => {
         chrome.runtime.sendMessage({ type: 'CLEAR_LOGS' }, () => {
             logs.value = [];
         });
+    }
+};
+
+// Remote MCP Actions
+const refreshMcpStatus = () => {
+    if (chrome && chrome.runtime) {
+        chrome.runtime.sendMessage({ type: 'GET_MCP_STATUS' }, (response) => {
+            if (response && response.success) {
+                if (response.status) Object.assign(mcpStatus, response.status);
+                if (response.config) Object.assign(remoteMcpConfig, response.config);
+            }
+        });
+    }
+};
+
+const openMcpDialog = () => {
+    Object.assign(mcpForm, {
+        enabled: !!remoteMcpConfig.enabled,
+        serverUrl: remoteMcpConfig.serverUrl || 'ws://127.0.0.1:3847/ws',
+        token: remoteMcpConfig.token || '',
+        clientId: remoteMcpConfig.clientId || '',
+        clientName: remoteMcpConfig.clientName || ''
+    });
+    refreshMcpStatus();
+    mcpDialogVisible.value = true;
+};
+
+const handleQuickMcpToggle = (val) => {
+    const serverUrl = remoteMcpConfig.serverUrl || 'ws://127.0.0.1:3847/ws';
+    remoteMcpConfig.serverUrl = serverUrl;
+    if (chrome && chrome.storage) {
+        chrome.storage.local.set({
+            remoteMcpConfig: {
+                enabled: !!val,
+                serverUrl,
+                token: remoteMcpConfig.token || '',
+                clientId: remoteMcpConfig.clientId || '',
+                clientName: remoteMcpConfig.clientName || ''
+            }
+        });
+    }
+};
+
+const saveMcpConfig = async () => {
+    const serverUrl = (mcpForm.serverUrl || '').trim();
+    if (mcpForm.enabled) {
+        if (!serverUrl) {
+            return ElMessage.error(t('mcp.error_url_req'));
+        }
+        try {
+            const parsed = new URL(serverUrl);
+            if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') {
+                return ElMessage.error(t('mcp.error_url_invalid'));
+            }
+        } catch {
+            return ElMessage.error(t('mcp.error_url_invalid'));
+        }
+    }
+
+    const nextConfig = {
+        enabled: !!mcpForm.enabled,
+        serverUrl,
+        token: (mcpForm.token || '').trim(),
+        clientId: (mcpForm.clientId || '').trim() || remoteMcpConfig.clientId || '',
+        clientName: (mcpForm.clientName || '').trim()
+    };
+
+    Object.assign(remoteMcpConfig, nextConfig);
+    if (chrome && chrome.storage) {
+        await chrome.storage.local.set({ remoteMcpConfig: nextConfig });
+    }
+    mcpDialogVisible.value = false;
+    ElMessage.success(t('mcp.success_saved'));
+};
+
+const reconnectMcp = () => {
+    if (chrome && chrome.runtime) {
+        chrome.runtime.sendMessage({ type: 'RECONNECT_MCP' }, (response) => {
+            if (response && response.status) {
+                Object.assign(mcpStatus, response.status);
+            }
+            ElMessage.info(t('mcp.info_reconnecting'));
+        });
+    }
+};
+
+const copyMcpConfig = async () => {
+    const text = mcpClientConfigJson.value;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+        ElMessage.success(t('mcp.success_copied'));
+    } catch {
+        ElMessage.error(t('mcp.error_copy'));
     }
 };
 
@@ -1166,6 +1551,129 @@ const toggleGroup = (groupName) => {
 }
 .sidebar :deep(.el-checkbox__label) {
     color: #cbd5e1;
+}
+
+/* Remote MCP Panel */
+.mcp-config-btn {
+    padding: 0;
+    font-size: 11px;
+    color: #60a5fa;
+}
+.mcp-status-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.mcp-status-card:hover {
+    border-color: #60a5fa;
+    background: #243247;
+}
+.mcp-status-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: #64748b;
+}
+.mcp-dot.is-connected {
+    background: #10b981;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+}
+.mcp-dot.is-connecting {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+}
+.mcp-dot.is-error {
+    background: #ef4444;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+.mcp-state-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+.mcp-meta-line {
+    margin-top: 4px;
+    font-size: 10px;
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mcp-error-line {
+    margin-top: 4px;
+    font-size: 10px;
+    color: #f87171;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mcp-dialog-status {
+    width: 100%;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 8px 12px;
+}
+.mcp-dialog-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-dialog-state-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-right: auto;
+}
+.mcp-dialog-error {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #ef4444;
+    word-break: break-word;
+}
+.mcp-snippet-box {
+    margin-top: 8px;
+    padding-top: 14px;
+    border-top: 1px solid #e2e8f0;
+}
+.mcp-snippet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.mcp-snippet-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+.mcp-snippet-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-snippet-code {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    border: 1px solid #1e293b;
 }
 
 /* Debug / Logs */

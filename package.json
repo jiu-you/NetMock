@@ -9,7 +9,9 @@
     "prepare:crx": "node scripts/prepare-crx.mjs",
     "build": "npm run build:ui && npm run prepare:crx",
     "build:crx": "npm run build",
-    "preview": "vite preview --config vite.config.js --port 4173"
+    "preview": "vite preview --config vite.config.js --port 4173",
+    "mcp": "node mcp-server/src/index.js --local",
+    "mcp:test": "node --test mcp-server/test/e2e.test.mjs"
   },
   "dependencies": {
     "element-plus": "^2.7.6",

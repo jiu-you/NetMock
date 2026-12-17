@@ -5,7 +5,8 @@
   "description": "NetMock - Professional API Mocking Tool. Intercept and rewrite network requests with ease.",
   "permissions": [
     "storage",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "alarms"
   ],
   "host_permissions": [
     "<all_urls>"

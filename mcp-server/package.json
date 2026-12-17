@@ -1,0 +1,31 @@
+{
+  "name": "netmock-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-dependency MCP Server & WebSocket Bridge for the NetMock Chrome Extension",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "chrome-extension",
+    "mock",
+    "api-mock",
+    "netmock"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "netmock-mcp": "./src/cli.js"
+  },
+  "files": [
+    "src/",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node src/index.js",
+    "start:local": "node src/cli.js serve --local",
+    "stdio": "node src/cli.js",
+    "test": "node --test test/e2e.test.mjs"
+  }
+}
