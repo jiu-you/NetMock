@@ -24,6 +24,7 @@ NetMock is a powerful Chrome extension for intercepting and mocking network requ
 - **⚡ Live Debugging**: Real-time request logs to verify rule matches and troubleshoot issues.
 - **📦 Import/Export**: Share rules easily with JSON export/import.
 - **📂 Organization**: Group rules by domain origin automatically.
+- **🤖 AI / MCP Integration (`netmock-mcp`)**: Connect local or remote AI clients (Cursor, Claude, Windsurf, Antigravity, etc.) via Model Context Protocol to inspect, create, update, toggle, delete mock rules and read live interception logs in real time.
 
 ### 🚀 Getting Started
 
@@ -42,6 +43,28 @@ NetMock is a powerful Chrome extension for intercepting and mocking network requ
 3.  **Define Pattern**: Enter a URL pattern (e.g., `https://api.example.com/v1/users/*`).
 4.  **Set Response**: Choose a status code (200, 404, 500...) and provide the response body.
 5.  **Save & Test**: Save the rule and refresh your target page. The request will be intercepted!
+
+#### 🤖 AI / MCP Integration (`netmock-mcp`)
+
+Let your AI coding assistant create and modify Chrome mock rules directly without manually editing JSON:
+
+1.  Open the **NetMock** dashboard and toggle **MCP BRIDGE** on in the left sidebar (defaults to `ws://127.0.0.1:3847/ws`).
+2.  Click **Config → Copy JSON** and paste into your MCP client (Cursor, Claude Desktop, Claude Code, Windsurf, etc.):
+
+```json
+{
+  "mcpServers": {
+    "netmock": {
+      "command": "npx",
+      "args": ["-y", "netmock-mcp"]
+    }
+  }
+}
+```
+
+3.  Once connected (green status dot), your AI can call `list_rules`, `create_rule`, `upsert_rule`, `update_rule`, `toggle_rule`, `delete_rule`, `import_rules`, `set_debug_mode`, `get_logs`, and `clear_logs`.
+
+For standalone HTTP/SSE mode, remote server deployment (`wss://` + Token auth), or Docker setup, see [mcp-server/README.md](./mcp-server/README.md).
 
 ### 🛠 Tech Stack
 
@@ -75,6 +98,7 @@ NetMock 是一款强大的 Chrome 扩展程序，用于拦截和模拟网络请�
 - **⚡ 实时调试**: 实时请求日志，方便验证规则匹配和排查问题。
 - **📦 导入/导出**: 通过 JSON 导入/导出轻松分享规则。
 - **📂 自动归类**: 自动按域名来源对规则进行分组。
+- **🤖 AI / MCP 桥接 (`netmock-mcp`)**: 支持通过 Model Context Protocol 连接本机或远程 AI 客户端（Cursor、Claude、Windsurf、Antigravity 等），让 AI 实时增删改查 Mock 规则并读取拦截日志。
 
 ### 🚀 快速开始
 
@@ -93,6 +117,28 @@ NetMock 是一款强大的 Chrome 扩展程序，用于拦截和模拟网络请�
 3.  **定义模式**: 输入 URL 模式 (例如: `https://api.example.com/v1/users/*`)。
 4.  **设置响应**: 选择状态码 (200, 404, 500...) 并提供响应体内容。
 5.  **保存测试**: 保存规则并刷新目标页面，请求即会被拦截！
+
+#### 🤖 AI / MCP 接入指南（`netmock-mcp`）
+
+让本机 AI 助手直接读写 Chrome 中的 Mock 规则与实时拦截日志：
+
+1.  打开 **NetMock** 管理面板，在左侧边栏打开 **MCP 桥接** 开关（默认连接本机 `ws://127.0.0.1:3847/ws`）。
+2.  点击 **配置 → 复制配置**，粘贴到本机 AI 客户端（Cursor / Claude Desktop / Claude Code / Windsurf 等）的 MCP 配置中：
+
+```json
+{
+  "mcpServers": {
+    "netmock": {
+      "command": "npx",
+      "args": ["-y", "netmock-mcp"]
+    }
+  }
+}
+```
+
+3.  状态灯变绿（**已连接**）后，AI 即可直接调用 `list_rules`、`create_rule`、`upsert_rule`、`update_rule`、`toggle_rule`、`delete_rule`、`import_rules`、`set_debug_mode`、`get_logs`、`clear_logs` 等工具。
+
+如需 Streamable HTTP / SSE 常驻服务、远程服务器部署（`wss://` + Token 鉴权）或 Docker 启动，请参阅 [mcp-server/README.md](./mcp-server/README.md)。
 
 ### 🛠 技术栈
 
